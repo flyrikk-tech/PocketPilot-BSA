@@ -345,27 +345,27 @@
         let lastSessionFlaggedItems = [];
         let currentSessionMode = 'quiz'; // 'quiz', 'flashcard', 'summary_quiz', 'summary_flashcard'
 
-        // --- FLAGGED QUESTIONS PERSISTENCE ---
+        // --- FLAGGED QUESTIONS PERSISTENCE (SUPABASE + LOCAL FALLBACK) ---
         function getFlagStorageKey() {
             return currentUser ? `pocketpilot_flagged_${currentUser.id}` : 'pocketpilot_flagged_guest';
         }
 
-        function loadFlaggedQuestions() {
+        function loadLocalFlaggedQuestions() {
             try {
                 const raw = localStorage.getItem(getFlagStorageKey());
                 const arr = raw ? JSON.parse(raw) : [];
-                flaggedQuestionsSet = new Set(arr);
+                flaggedQuestionsSet = new Set(arr.map(String));
             } catch (e) {
-                console.warn("Could not load flagged questions:", e);
+                console.warn("Could not load local flagged questions:", e);
                 flaggedQuestionsSet = new Set();
             }
         }
 
-        function saveFlaggedQuestions() {
+        function saveLocalFlaggedQuestions() {
             try {
                 localStorage.setItem(getFlagStorageKey(), JSON.stringify([...flaggedQuestionsSet]));
             } catch (e) {
-                console.warn("Could not save flagged questions:", e);
+                console.warn("Could not save local flagged questions:", e);
             }
         }
 
@@ -373,20 +373,47 @@
             return flaggedQuestionsSet.has(String(questionId));
         }
 
-        function toggleQuestionFlagById(questionId) {
+        async function toggleQuestionFlagById(questionId) {
             const key = String(questionId);
-            if (flaggedQuestionsSet.has(key)) {
-                flaggedQuestionsSet.delete(key);
-            } else {
+            const willFlag = !flaggedQuestionsSet.has(key);
+
+            // Optimistic UI & local cache update
+            if (willFlag) {
                 flaggedQuestionsSet.add(key);
+            } else {
+                flaggedQuestionsSet.delete(key);
             }
-            saveFlaggedQuestions();
+            saveLocalFlaggedQuestions();
+
+            // Sync with Supabase
+            if (currentUser && supabaseClient) {
+                try {
+                    if (willFlag) {
+                        const { error } = await supabaseClient
+                            .from('user_flags')
+                            .upsert({
+                                user_id: currentUser.id,
+                                question_id: questionId
+                            }, { onConflict: 'user_id,question_id' });
+                        if (error) console.error("Error saving flag to Supabase:", error);
+                    } else {
+                        const { error } = await supabaseClient
+                            .from('user_flags')
+                            .delete()
+                            .eq('user_id', currentUser.id)
+                            .eq('question_id', questionId);
+                        if (error) console.error("Error removing flag from Supabase:", error);
+                    }
+                } catch (err) {
+                    console.error("Flag sync exception:", err);
+                }
+            }
         }
 
-        function toggleCurrentFlag() {
+        async function toggleCurrentFlag() {
             const item = currentItems[currentIndex];
             if (!item) return;
-            toggleQuestionFlagById(item.id);
+            await toggleQuestionFlagById(item.id);
             updateFlagButtonUI();
         }
 
@@ -536,7 +563,7 @@
 
         async function completeLoginAndRender(user) {
             updateHeaderForUser(user);
-            loadFlaggedQuestions();
+            loadLocalFlaggedQuestions();
             await loadAppData();
             if (!restoreActiveSession()) {
                 showHome(false);
@@ -686,16 +713,22 @@
 
         async function loadAppData() {
             try {
-                const { data: banks, error: bErr } = await supabaseClient.from('banks').select('*');
-                const { data: questions, error: qErr } = await supabaseClient.from('questions').select('*').range(0, 4999);
-                
-                if (bErr || qErr) {
-                    console.error('Error loading data', bErr || qErr);
+                const [banksRes, questionsRes, progressRes, flagsRes] = await Promise.all([
+                    supabaseClient.from('banks').select('*'),
+                    supabaseClient.from('questions').select('*').range(0, 4999),
+                    supabaseClient.from('user_progress').select('*').eq('user_id', currentUser.id),
+                    supabaseClient.from('user_flags').select('question_id').eq('user_id', currentUser.id)
+                ]);
+
+                if (banksRes.error || questionsRes.error) {
+                    console.error('Error loading data', banksRes.error || questionsRes.error);
                     return;
                 }
 
+                const banks = banksRes.data || [];
+                const questions = questionsRes.data || [];
+
                 banksData = banks.map(b => {
-                    // Consistent ordering so question numbers (#1, #2, etc.) stay deterministic
                     const bankQuestions = questions
                         .filter(q => q.bank_id === b.id)
                         .sort((a, bItem) => {
@@ -715,16 +748,18 @@
                     };
                 });
 
-                const { data: progress, error: pErr } = await supabaseClient
-                    .from('user_progress')
-                    .select('*')
-                    .eq('user_id', currentUser.id);
-
-                if (!pErr && progress) {
+                if (!progressRes.error && progressRes.data) {
                     userProgressMap = {};
-                    progress.forEach(p => {
+                    progressRes.data.forEach(p => {
                         userProgressMap[p.question_id] = p.status;
                     });
+                }
+
+                if (!flagsRes.error && flagsRes.data) {
+                    flaggedQuestionsSet = new Set(flagsRes.data.map(f => String(f.question_id)));
+                    saveLocalFlaggedQuestions();
+                } else if (flagsRes.error) {
+                    console.warn("Could not load flags from Supabase (using local cache):", flagsRes.error.message);
                 }
             } catch (err) {
                 console.error("Load app data exception:", err);
@@ -1091,7 +1126,6 @@
                 document.getElementById('setup-bank-title').innerText = bank.title;
             }
 
-            // Configure range filter defaults and quick chunk presets (1-50, 51-100, etc.)
             const fromInput = document.getElementById('range-from');
             const toInput = document.getElementById('range-to');
             fromInput.min = 1;
