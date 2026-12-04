@@ -89,15 +89,38 @@
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
                 <h2 id="setup-bank-title" class="text-xl font-bold text-white"></h2>
                 
+                <!-- Question Range Filter -->
+                <div id="range-filter-section" class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-sm font-medium text-slate-300">Question range in bank</label>
+                        <span id="range-total-hint" class="text-xs text-slate-400">1 – 100</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="range-from" class="block text-[11px] text-slate-400 mb-1">From #</label>
+                            <input type="number" id="range-from" min="1" value="1" oninput="onRangeInputChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                        <div>
+                            <label for="range-to" class="block text-[11px] text-slate-400 mb-1">To #</label>
+                            <input type="number" id="range-to" min="1" value="50" oninput="onRangeInputChange()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-1" id="range-presets"></div>
+                </div>
+
                 <div>
                     <label class="block text-sm font-medium text-slate-300 mb-2">Number of questions in session</label>
                     <div id="count-options" class="grid grid-cols-4 gap-2"></div>
                 </div>
 
                 <div class="pt-2 border-t border-slate-800 space-y-1">
-                    <label class="flex items-center space-x-3 cursor-pointer py-2">
+                    <label id="skip-correct-wrapper" class="flex items-center space-x-3 cursor-pointer py-2">
                         <input type="checkbox" id="skip-correct" checked class="w-5 h-5 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-0">
                         <span class="text-sm text-slate-300">Ignore items already mastered previously</span>
+                    </label>
+                    <label class="flex items-center space-x-3 cursor-pointer py-2">
+                        <input type="checkbox" id="shuffle-questions" checked class="w-5 h-5 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-0">
+                        <span class="text-sm text-slate-300">Shuffle question order</span>
                     </label>
                     <label id="shuffle-options-wrapper" class="flex items-center space-x-3 cursor-pointer py-2">
                         <input type="checkbox" id="shuffle-options" checked class="w-5 h-5 rounded bg-slate-950 border-slate-700 text-blue-600 focus:ring-0">
@@ -126,6 +149,13 @@
             </div>
 
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800/80">
+                    <span id="quiz-bank-number" class="text-xs font-mono text-slate-400 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800">Bank #1</span>
+                    <button id="quiz-flag-btn" onclick="toggleCurrentFlag()" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-slate-950 border-slate-700 text-slate-300 hover:border-amber-500/60 hover:text-amber-300">
+                        <span id="quiz-flag-icon">🏳️</span>
+                        <span id="quiz-flag-label">Flag for Review</span>
+                    </button>
+                </div>
                 <div id="quiz-question-text" class="text-lg font-semibold text-white leading-relaxed"></div>
                 <div id="quiz-options-list" class="space-y-3"></div>
             </div>
@@ -150,6 +180,14 @@
 
             <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden border border-slate-800">
                 <div id="fc-progress-bar" class="bg-purple-600 h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="flex items-center justify-between px-1">
+                <span id="fc-bank-number" class="text-xs font-mono text-slate-400 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">Card #1</span>
+                <button id="fc-flag-btn" onclick="toggleCurrentFlag()" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/60 hover:text-amber-300">
+                    <span id="fc-flag-icon">🏳️</span>
+                    <span id="fc-flag-label">Flag for Review</span>
+                </button>
             </div>
 
             <div class="perspective-1000 w-full min-h-[300px] cursor-pointer" onclick="flipCard()">
@@ -212,6 +250,9 @@
                 <div class="flex flex-col sm:flex-row gap-3 pt-4">
                     <button id="btn-retry-missed" onclick="retryMissedQuestions()" class="flex-1 bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3.5 px-5 rounded-xl text-sm shadow-lg transition-all hidden">
                         🔄 Retry Missed Items Only
+                    </button>
+                    <button id="btn-retry-flagged" onclick="retryFlaggedSessionQuestions()" class="flex-1 bg-amber-600 hover:bg-amber-500 text-white font-semibold py-3.5 px-5 rounded-xl text-sm shadow-lg transition-all hidden">
+                        🚩 Practice Flagged Items
                     </button>
                     <button onclick="showHome(true)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-3.5 px-5 rounded-xl text-sm transition-all">
                         🏠 Back to Question Banks
@@ -293,14 +334,99 @@
         let currentUser = null;
         let banksData = []; 
         let userProgressMap = {}; 
+        let flaggedQuestionsSet = new Set();
 
         let currentBankId = null;
         let currentItems = [];
         let currentIndex = 0;
         let userAnswers = {}; 
-        let isWrongReviewMode = false;
+        let setupMode = 'all'; // 'all', 'wrong', 'flagged'
         let lastSessionMissedItems = [];
+        let lastSessionFlaggedItems = [];
         let currentSessionMode = 'quiz'; // 'quiz', 'flashcard', 'summary_quiz', 'summary_flashcard'
+
+        // --- FLAGGED QUESTIONS PERSISTENCE ---
+        function getFlagStorageKey() {
+            return currentUser ? `pocketpilot_flagged_${currentUser.id}` : 'pocketpilot_flagged_guest';
+        }
+
+        function loadFlaggedQuestions() {
+            try {
+                const raw = localStorage.getItem(getFlagStorageKey());
+                const arr = raw ? JSON.parse(raw) : [];
+                flaggedQuestionsSet = new Set(arr);
+            } catch (e) {
+                console.warn("Could not load flagged questions:", e);
+                flaggedQuestionsSet = new Set();
+            }
+        }
+
+        function saveFlaggedQuestions() {
+            try {
+                localStorage.setItem(getFlagStorageKey(), JSON.stringify([...flaggedQuestionsSet]));
+            } catch (e) {
+                console.warn("Could not save flagged questions:", e);
+            }
+        }
+
+        function isQuestionFlagged(questionId) {
+            return flaggedQuestionsSet.has(String(questionId));
+        }
+
+        function toggleQuestionFlagById(questionId) {
+            const key = String(questionId);
+            if (flaggedQuestionsSet.has(key)) {
+                flaggedQuestionsSet.delete(key);
+            } else {
+                flaggedQuestionsSet.add(key);
+            }
+            saveFlaggedQuestions();
+        }
+
+        function toggleCurrentFlag() {
+            const item = currentItems[currentIndex];
+            if (!item) return;
+            toggleQuestionFlagById(item.id);
+            updateFlagButtonUI();
+        }
+
+        function updateFlagButtonUI() {
+            const item = currentItems[currentIndex];
+            if (!item) return;
+            const flagged = isQuestionFlagged(item.id);
+
+            const qBtn = document.getElementById('quiz-flag-btn');
+            const qIcon = document.getElementById('quiz-flag-icon');
+            const qLabel = document.getElementById('quiz-flag-label');
+
+            if (qBtn) {
+                if (flagged) {
+                    qBtn.className = "flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-amber-950/70 border-amber-500/80 text-amber-300 shadow-sm";
+                    qIcon.innerText = "🚩";
+                    qLabel.innerText = "Flagged";
+                } else {
+                    qBtn.className = "flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-slate-950 border-slate-700 text-slate-300 hover:border-amber-500/60 hover:text-amber-300";
+                    qIcon.innerText = "🏳️";
+                    qLabel.innerText = "Flag for Review";
+                }
+            }
+
+            const fcBtn = document.getElementById('fc-flag-btn');
+            const fcIcon = document.getElementById('fc-flag-icon');
+            const fcLabel = document.getElementById('fc-flag-label');
+
+            if (fcBtn) {
+                if (flagged) {
+                    fcBtn.className = "flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-amber-950/70 border-amber-500/80 text-amber-300 shadow-sm";
+                    fcIcon.innerText = "🚩";
+                    fcLabel.innerText = "Flagged";
+                } else {
+                    fcBtn.className = "flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/60 hover:text-amber-300";
+                    fcIcon.innerText = "🏳️";
+                    fcLabel.innerText = "Flag for Review";
+                }
+            }
+        }
 
         // --- TRUE RANDOM FISHER-YATES SHUFFLE ---
         function shuffleArray(arr) {
@@ -327,11 +453,11 @@
             const sessionState = {
                 userId: currentUser.id,
                 bankId: currentBankId,
-                mode: mode, // 'quiz', 'flashcard', 'summary_quiz', 'summary_flashcard'
+                mode: mode,
                 items: currentItems,
                 index: currentIndex,
                 answers: userAnswers,
-                isWrongReviewMode: isWrongReviewMode
+                setupMode: setupMode
             };
             try {
                 localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(sessionState));
@@ -364,7 +490,7 @@
                 currentItems = state.items;
                 currentIndex = state.index || 0;
                 userAnswers = state.answers || {};
-                isWrongReviewMode = !!state.isWrongReviewMode;
+                setupMode = state.setupMode || (state.isWrongReviewMode ? 'wrong' : 'all');
                 currentSessionMode = state.mode || 'quiz';
 
                 document.getElementById('view-auth').classList.add('hidden');
@@ -410,6 +536,7 @@
 
         async function completeLoginAndRender(user) {
             updateHeaderForUser(user);
+            loadFlaggedQuestions();
             await loadAppData();
             if (!restoreActiveSession()) {
                 showHome(false);
@@ -567,10 +694,26 @@
                     return;
                 }
 
-                banksData = banks.map(b => ({
-                    ...b,
-                    questions: questions.filter(q => q.bank_id === b.id)
-                }));
+                banksData = banks.map(b => {
+                    // Consistent ordering so question numbers (#1, #2, etc.) stay deterministic
+                    const bankQuestions = questions
+                        .filter(q => q.bank_id === b.id)
+                        .sort((a, bItem) => {
+                            if (a.created_at && bItem.created_at && a.created_at !== bItem.created_at) {
+                                return a.created_at.localeCompare(bItem.created_at);
+                            }
+                            return String(a.id).localeCompare(String(bItem.id), undefined, { numeric: true });
+                        })
+                        .map((q, idx) => ({
+                            ...q,
+                            bankNumber: idx + 1
+                        }));
+
+                    return {
+                        ...b,
+                        questions: bankQuestions
+                    };
+                });
 
                 const { data: progress, error: pErr } = await supabaseClient
                     .from('user_progress')
@@ -825,11 +968,13 @@
             container.innerHTML = banksData.map(bank => {
                 let correctCount = 0;
                 let wrongCount = 0;
+                let flaggedCount = 0;
                 const total = bank.questions.length;
 
                 bank.questions.forEach(q => {
                     if (userProgressMap[q.id] === 'correct') correctCount++;
                     if (userProgressMap[q.id] === 'wrong') wrongCount++;
+                    if (isQuestionFlagged(q.id)) flaggedCount++;
                 });
 
                 const pct = total > 0 ? Math.round((correctCount / total) * 100) : 0;
@@ -857,11 +1002,15 @@
                             <div class="${isFc ? 'bg-purple-600' : 'bg-blue-600'} h-full" style="width: ${pct}%"></div>
                         </div>
                         <div class="flex flex-wrap gap-2 pt-1">
-                            <button onclick="openSetup('${bank.id}', false)" class="flex-1 ${isFc ? 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border-purple-800/50' : 'bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border-blue-800/50'} border py-2.5 px-4 rounded-xl text-xs font-semibold transition-all">
+                            <button onclick="openSetup('${bank.id}', 'all')" class="flex-1 min-w-[140px] ${isFc ? 'bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border-purple-800/50' : 'bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border-blue-800/50'} border py-2.5 px-4 rounded-xl text-xs font-semibold transition-all">
                                 ${isFc ? '🎴 Practice Flashcards' : '📝 Start Quiz'}
                             </button>
+                            ${flaggedCount > 0 ? `
+                            <button onclick="openSetup('${bank.id}', 'flagged')" class="bg-amber-950/40 hover:bg-amber-900/60 text-amber-300 border border-amber-800/50 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all">
+                                🚩 Practice Flagged (${flaggedCount})
+                            </button>` : ''}
                             ${wrongCount > 0 ? `
-                            <button onclick="openSetup('${bank.id}', true)" class="bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/50 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all">
+                            <button onclick="openSetup('${bank.id}', 'wrong')" class="bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-800/50 py-2.5 px-4 rounded-xl text-xs font-semibold transition-all">
                                 ⚠️ Practice Mistakes (${wrongCount})
                             </button>` : ''}
                         </div>
@@ -870,26 +1019,116 @@
             }).join('');
         }
 
-        function openSetup(bankId, wrongMode) {
-            currentBankId = bankId;
-            isWrongReviewMode = wrongMode;
-            const bank = banksData.find(b => b.id === bankId);
-            
-            document.getElementById('setup-bank-title').innerText = wrongMode ? `Review Mistakes: ${bank.title}` : bank.title;
-            
-            let availableCount = bank.questions.length;
-            if (wrongMode) {
-                availableCount = bank.questions.filter(q => userProgressMap[q.id] === 'wrong').length;
+        function setRangePreset(fromVal, toVal) {
+            document.getElementById('range-from').value = fromVal;
+            document.getElementById('range-to').value = toVal;
+            onRangeInputChange();
+        }
+
+        function onRangeInputChange() {
+            const bank = banksData.find(b => b.id === currentBankId);
+            if (!bank) return;
+            updateSetupCountOptions(bank);
+        }
+
+        function getFilteredSetupPool(bank) {
+            const totalInBank = bank.questions.length;
+            let fromNum = parseInt(document.getElementById('range-from').value, 10);
+            let toNum = parseInt(document.getElementById('range-to').value, 10);
+
+            if (isNaN(fromNum) || fromNum < 1) fromNum = 1;
+            if (isNaN(toNum) || toNum > totalInBank) toNum = totalInBank;
+            if (fromNum > toNum) {
+                const temp = fromNum;
+                fromNum = toNum;
+                toNum = temp;
             }
 
-            const counts = [10, 25, 50, 'All'].filter(c => c === 'All' || c <= availableCount);
-            if(counts.length === 0) counts.push('All');
+            const rangedQuestions = bank.questions.filter(q => q.bankNumber >= fromNum && q.bankNumber <= toNum);
 
-            document.getElementById('count-options').innerHTML = counts.map((c, idx) => `
-                <button onclick="selectCount('${c}')" class="count-btn py-2.5 rounded-xl text-xs font-bold border transition-all ${idx === 0 ? (bank.type === 'flashcard' ? 'bg-purple-600 border-purple-500 text-white' : 'bg-blue-600 border-blue-500 text-white') : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'}" data-count="${c}" data-selected="${idx === 0}">
-                    ${c}
-                </button>
-            `).join('');
+            if (setupMode === 'wrong') {
+                return rangedQuestions.filter(q => userProgressMap[q.id] === 'wrong');
+            }
+            if (setupMode === 'flagged') {
+                return rangedQuestions.filter(q => isQuestionFlagged(q.id));
+            }
+            return rangedQuestions;
+        }
+
+        function updateSetupCountOptions(bank) {
+            const pool = getFilteredSetupPool(bank);
+            const availableCount = pool.length;
+
+            const currentSelectedBtn = document.querySelector('.count-btn[data-selected="true"]');
+            const prevSelectedVal = currentSelectedBtn ? currentSelectedBtn.getAttribute('data-count') : 'All';
+
+            const counts = [10, 25, 50, 'All'].filter(c => c === 'All' || c <= availableCount);
+            if (counts.length === 0) counts.push('All');
+
+            const chosenVal = counts.map(String).includes(String(prevSelectedVal)) ? prevSelectedVal : counts[counts.length - 1];
+
+            document.getElementById('count-options').innerHTML = counts.map(c => {
+                const isSelected = String(c) === String(chosenVal);
+                return `
+                    <button onclick="selectCount('${c}')" class="count-btn py-2.5 rounded-xl text-xs font-bold border transition-all ${isSelected ? (bank.type === 'flashcard' ? 'bg-purple-600 border-purple-500 text-white' : 'bg-blue-600 border-blue-500 text-white') : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'}" data-count="${c}" data-selected="${isSelected}">
+                        ${c === 'All' ? `All (${availableCount})` : c}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function openSetup(bankId, mode = 'all') {
+            currentBankId = bankId;
+            setupMode = mode;
+            const bank = banksData.find(b => b.id === bankId);
+            const totalInBank = bank.questions.length;
+
+            if (mode === 'wrong') {
+                document.getElementById('setup-bank-title').innerText = `Review Mistakes: ${bank.title}`;
+            } else if (mode === 'flagged') {
+                document.getElementById('setup-bank-title').innerText = `Review Flagged Items: ${bank.title}`;
+            } else {
+                document.getElementById('setup-bank-title').innerText = bank.title;
+            }
+
+            // Configure range filter defaults and quick chunk presets (1-50, 51-100, etc.)
+            const fromInput = document.getElementById('range-from');
+            const toInput = document.getElementById('range-to');
+            fromInput.min = 1;
+            fromInput.max = Math.max(1, totalInBank);
+            fromInput.value = 1;
+
+            toInput.min = 1;
+            toInput.max = Math.max(1, totalInBank);
+            toInput.value = Math.max(1, totalInBank);
+
+            document.getElementById('range-total-hint').innerText = `Available: 1 – ${totalInBank}`;
+
+            const presetsEl = document.getElementById('range-presets');
+            if (totalInBank > 50) {
+                const chunks = [];
+                for (let start = 1; start <= totalInBank; start += 50) {
+                    const end = Math.min(start + 49, totalInBank);
+                    chunks.push({ start, end });
+                }
+                presetsEl.innerHTML = [
+                    `<button type="button" onclick="setRangePreset(1, ${totalInBank})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition-all">All (1–${totalInBank})</button>`,
+                    ...chunks.slice(0, 6).map(c => `
+                        <button type="button" onclick="setRangePreset(${c.start}, ${c.end})" class="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-900 hover:bg-slate-800 text-blue-300 border border-slate-700 transition-all">${c.start}–${c.end}</button>
+                    `)
+                ].join('');
+            } else {
+                presetsEl.innerHTML = '';
+            }
+
+            const skipCorrectWrapper = document.getElementById('skip-correct-wrapper');
+            if (mode === 'flagged' || mode === 'wrong') {
+                skipCorrectWrapper.classList.add('hidden');
+            } else {
+                skipCorrectWrapper.classList.remove('hidden');
+            }
+
+            updateSetupCountOptions(bank);
 
             const shuffleWrapper = document.getElementById('shuffle-options-wrapper');
             const startBtn = document.getElementById('setup-start-btn');
@@ -925,28 +1164,23 @@
         function executeStartSession() {
             const bank = banksData.find(b => b.id === currentBankId);
             const skipCorrect = document.getElementById('skip-correct').checked;
+            const shouldShuffleQuestions = document.getElementById('shuffle-questions').checked;
             const shouldShuffleOptions = document.getElementById('shuffle-options').checked;
 
-            let pool = [];
+            let pool = getFilteredSetupPool(bank);
 
-            if (isWrongReviewMode) {
-                pool = bank.questions.filter(q => userProgressMap[q.id] === 'wrong');
-            } else {
-                bank.questions.forEach(q => {
-                    if (!skipCorrect || userProgressMap[q.id] !== 'correct') {
-                        pool.push(q);
-                    }
-                });
+            if (setupMode === 'all' && skipCorrect) {
+                pool = pool.filter(q => userProgressMap[q.id] !== 'correct');
             }
 
-            const shuffledPool = shuffleArray(pool);
+            const orderedPool = shouldShuffleQuestions ? shuffleArray(pool) : [...pool];
 
             const selectedBtn = document.querySelector('.count-btn[data-selected="true"]') || document.querySelector('.count-btn');
             const countVal = selectedBtn ? selectedBtn.getAttribute('data-count') : 'All';
 
-            let limit = countVal === 'All' ? shuffledPool.length : parseInt(countVal);
+            let limit = countVal === 'All' ? orderedPool.length : parseInt(countVal);
             
-            currentItems = shuffledPool.slice(0, limit).map(item => {
+            currentItems = orderedPool.slice(0, limit).map(item => {
                 if (bank.type !== 'flashcard' && shouldShuffleOptions && Array.isArray(item.options)) {
                     return {
                         ...item,
@@ -985,7 +1219,9 @@
 
             document.getElementById('quiz-progress-text').innerText = `Question ${currentIndex + 1} of ${total}`;
             document.getElementById('quiz-progress-bar').style.width = `${((currentIndex + 1) / total) * 100}%`;
+            document.getElementById('quiz-bank-number').innerText = `Bank #${q.bankNumber || (currentIndex + 1)}`;
             document.getElementById('quiz-question-text').innerText = q.text;
+            updateFlagButtonUI();
 
             const existingAnswer = userAnswers[currentIndex];
             const isAnswered = existingAnswer !== undefined;
@@ -1093,8 +1329,10 @@
 
             document.getElementById('fc-progress-text').innerText = `Card ${currentIndex + 1} of ${total}`;
             document.getElementById('fc-progress-bar').style.width = `${((currentIndex + 1) / total) * 100}%`;
+            document.getElementById('fc-bank-number').innerText = `Card #${card.bankNumber || (currentIndex + 1)}`;
             document.getElementById('fc-question').innerText = card.text;
             document.getElementById('fc-answer').innerText = card.answer;
+            updateFlagButtonUI();
         }
 
         function flipCard() {
@@ -1146,9 +1384,14 @@
             const total = currentItems.length;
             let correctCount = 0;
             lastSessionMissedItems = [];
+            lastSessionFlaggedItems = currentItems.filter(item => isQuestionFlagged(item.id));
             const mistakeCardsHTML = [];
 
             currentItems.forEach((item, idx) => {
+                const flaggedBadge = isQuestionFlagged(item.id)
+                    ? `<span class="text-xs px-2 py-0.5 rounded bg-amber-950/60 border border-amber-800 text-amber-300 font-semibold">🚩 Flagged</span>`
+                    : '';
+
                 if (mode === 'flashcard') {
                     const knewIt = userAnswers[idx] === true;
                     if (knewIt) {
@@ -1157,9 +1400,12 @@
                         lastSessionMissedItems.push(item);
                         mistakeCardsHTML.push(`
                             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-purple-400 uppercase tracking-wider">Card #${idx + 1}</span>
-                                    <span class="text-xs px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-semibold">Needs Practice</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-purple-400 uppercase tracking-wider">Card #${item.bankNumber || (idx + 1)}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        ${flaggedBadge}
+                                        <span class="text-xs px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-semibold">Needs Practice</span>
+                                    </div>
                                 </div>
                                 <p class="text-base font-semibold text-white leading-relaxed">${item.text}</p>
                                 <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/60 text-sm text-emerald-200">
@@ -1184,9 +1430,12 @@
 
                         mistakeCardsHTML.push(`
                             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
-                                <div class="flex items-center justify-between">
-                                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Question #${idx + 1}</span>
-                                    <span class="text-xs px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-semibold">Incorrect ❌</span>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Bank #${item.bankNumber || (idx + 1)}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        ${flaggedBadge}
+                                        <span class="text-xs px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-rose-300 font-semibold">Incorrect ❌</span>
+                                    </div>
                                 </div>
                                 <p class="text-base font-semibold text-white leading-relaxed">${item.text}</p>
                                 <div class="space-y-2 pt-1">
@@ -1230,6 +1479,7 @@
             }
 
             const retryBtn = document.getElementById('btn-retry-missed');
+            const retryFlaggedBtn = document.getElementById('btn-retry-flagged');
             const mistakesSection = document.getElementById('summary-mistakes-section');
             const mistakesList = document.getElementById('summary-mistakes-list');
 
@@ -1244,17 +1494,24 @@
                 mistakesList.innerHTML = '';
             }
 
+            if (lastSessionFlaggedItems.length > 0) {
+                retryFlaggedBtn.classList.remove('hidden');
+                retryFlaggedBtn.innerText = `🚩 Practice ${lastSessionFlaggedItems.length} Flagged ${lastSessionFlaggedItems.length === 1 ? 'Item' : 'Items'}`;
+            } else {
+                retryFlaggedBtn.classList.add('hidden');
+            }
+
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function retryMissedQuestions() {
-            if (!lastSessionMissedItems || lastSessionMissedItems.length === 0) return;
+        function startSessionWithCustomItems(itemsList) {
+            if (!itemsList || itemsList.length === 0) return;
 
             const bank = banksData.find(b => b.id === currentBankId);
             const isFc = (bank && bank.type === 'flashcard') || currentSessionMode === 'summary_flashcard';
             const shouldShuffleOptions = document.getElementById('shuffle-options') ? document.getElementById('shuffle-options').checked : true;
 
-            currentItems = shuffleArray(lastSessionMissedItems).map(item => {
+            currentItems = shuffleArray(itemsList).map(item => {
                 if (!isFc && shouldShuffleOptions && Array.isArray(item.options)) {
                     return {
                         ...item,
@@ -1279,6 +1536,14 @@
                 renderQuizQuestion();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function retryMissedQuestions() {
+            startSessionWithCustomItems(lastSessionMissedItems);
+        }
+
+        function retryFlaggedSessionQuestions() {
+            startSessionWithCustomItems(lastSessionFlaggedItems);
         }
 
         // Start app
